@@ -12,6 +12,7 @@ $title         = $attributes['title'] ?? __( 'Recent Posts', 'kyom' );
 $category      = $attributes['category'] ?? '';
 $tag           = $attributes['tag'] ?? '';
 $ignore_sticky = $attributes['ignoreStickyPosts'] ?? false;
+$is_rewritten  = 'rewritten' === ( $attributes['orderBy'] ?? 'date' );
 
 $args = [
 	'post_type'           => 'post',
@@ -24,6 +25,29 @@ $args = [
 // タグはスラッグ指定（ターム ID は DB 間でズレるため）。
 if ( $tag ) {
 	$args['tag'] = $tag;
+}
+// 改稿順: 保存時に記録した改稿メタ（hooks/rewrite.php）を閾値で絞り、改稿日時の新しい順に並べる。
+if ( $is_rewritten ) {
+	$args['ignore_sticky_posts'] = true;
+	$args['meta_query']          = [
+		'rewritten' => [
+			'key'     => '_kyom_rewritten_at',
+			'compare' => 'EXISTS',
+		],
+		[
+			'key'     => '_kyom_rewrite_chars',
+			'value'   => max( 0, (int) ( $attributes['minChars'] ?? 100 ) ),
+			'compare' => '>=',
+			'type'    => 'NUMERIC',
+		],
+		[
+			'key'     => '_kyom_rewrite_age',
+			'value'   => max( 0, (int) ( $attributes['minAgeDays'] ?? 90 ) ),
+			'compare' => '>=',
+			'type'    => 'NUMERIC',
+		],
+	];
+	$args['orderby']             = [ 'rewritten' => 'DESC' ];
 }
 
 $query = new WP_Query( $args );
@@ -68,7 +92,8 @@ if ( ! $query->have_posts() ) {
 		</div>
 	</div>
 	<?php
-	$page = get_post( get_option( 'page_for_posts' ) );
+	// 投稿ページへのボタンは新着順の一覧なので、改稿順のときは出さない。
+	$page = $is_rewritten ? null : get_post( get_option( 'page_for_posts' ) );
 	if ( $page ) :
 		?>
 		<div class="recent-wide-link uk-text-center uk-margin">

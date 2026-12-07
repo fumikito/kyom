@@ -1,13 +1,14 @@
 import { __ } from '@wordpress/i18n';
 import { useBlockProps, InspectorControls } from '@wordpress/block-editor';
-import { PanelBody, TextControl, ComboboxControl, ToggleControl, Placeholder } from '@wordpress/components';
+import { PanelBody, TextControl, ComboboxControl, ToggleControl, SelectControl, Placeholder } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { store as coreStore } from '@wordpress/core-data';
 import { postList } from '@wordpress/icons';
 import './editor.scss';
 
 export default function Edit( { attributes, setAttributes } ) {
-	const { title, category, tag, ignoreStickyPosts } = attributes;
+	const { title, category, tag, ignoreStickyPosts, orderBy, minChars, minAgeDays } = attributes;
+	const isRewritten = 'rewritten' === orderBy;
 
 	const blockProps = useBlockProps();
 
@@ -60,12 +61,43 @@ export default function Edit( { attributes, setAttributes } ) {
 						help={ __( 'Filter posts by tag (optional).', 'kyom' ) }
 						allowReset
 					/>
-					<ToggleControl
-						label={ __( 'Ignore sticky posts', 'kyom' ) }
-						checked={ !! ignoreStickyPosts }
-						onChange={ ( value ) => setAttributes( { ignoreStickyPosts: value } ) }
-						help={ __( 'Sticky posts are only pinned to the top when no category/tag filter is set.', 'kyom' ) }
+					<SelectControl
+						label={ __( 'Order', 'kyom' ) }
+						value={ orderBy }
+						options={ [
+							{ value: 'date', label: __( 'Newest', 'kyom' ) },
+							{ value: 'rewritten', label: __( 'Recently rewritten', 'kyom' ) },
+						] }
+						onChange={ ( value ) => setAttributes( { orderBy: value } ) }
+						help={ isRewritten ? __( 'Rewrites are measured on save by comparing with the revision from 24+ hours earlier.', 'kyom' ) : '' }
 					/>
+					{ isRewritten ? (
+						<>
+							<TextControl
+								type="number"
+								min={ 0 }
+								label={ __( 'Minimum changed characters', 'kyom' ) }
+								value={ minChars }
+								onChange={ ( value ) => setAttributes( { minChars: Math.max( 0, parseInt( value, 10 ) || 0 ) } ) }
+								help={ __( 'A heading-only rewrite changes about 80–100 characters.', 'kyom' ) }
+							/>
+							<TextControl
+								type="number"
+								min={ 0 }
+								label={ __( 'Minimum days since publication', 'kyom' ) }
+								value={ minAgeDays }
+								onChange={ ( value ) => setAttributes( { minAgeDays: Math.max( 0, parseInt( value, 10 ) || 0 ) } ) }
+								help={ __( 'Excludes touch-ups made shortly after publishing.', 'kyom' ) }
+							/>
+						</>
+					) : (
+						<ToggleControl
+							label={ __( 'Ignore sticky posts', 'kyom' ) }
+							checked={ !! ignoreStickyPosts }
+							onChange={ ( value ) => setAttributes( { ignoreStickyPosts: value } ) }
+							help={ __( 'Sticky posts are only pinned to the top when no category/tag filter is set.', 'kyom' ) }
+						/>
+					) }
 				</PanelBody>
 			</InspectorControls>
 
@@ -77,6 +109,11 @@ export default function Edit( { attributes, setAttributes } ) {
 				>
 					{ selectedCategory && <p>{ __( 'Category:', 'kyom' ) } { selectedCategory.label }</p> }
 					{ selectedTag && <p>{ __( 'Tag:', 'kyom' ) } { selectedTag.label }</p> }
+					{ isRewritten && (
+						<p>
+							{ __( 'Recently rewritten', 'kyom' ) }: { minChars }+ / { minAgeDays }d+
+						</p>
+					) }
 				</Placeholder>
 			</div>
 		</>

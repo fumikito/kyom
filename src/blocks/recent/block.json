@@ -6,8 +6,13 @@
 	"title": "Recent Posts",
 	"category": "kyom",
 	"icon": "admin-post",
-	"description": "最近の投稿を表示します。",
-	"keywords": ["recent", "posts", "最近の投稿"],
+	"description": "最近の投稿、または最近書き直した投稿を表示します。",
+	"keywords": [
+		"recent",
+		"posts",
+		"最近の投稿",
+		"rewrite"
+	],
 	"textdomain": "kyom",
 	"attributes": {
 		"title": {
@@ -25,6 +30,22 @@
 		"ignoreStickyPosts": {
 			"type": "boolean",
 			"default": false
+		},
+		"orderBy": {
+			"type": "string",
+			"enum": [
+				"date",
+				"rewritten"
+			],
+			"default": "date"
+		},
+		"minChars": {
+			"type": "integer",
+			"default": 100
+		},
+		"minAgeDays": {
+			"type": "integer",
+			"default": 90
 		}
 	},
 	"supports": {

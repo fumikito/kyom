@@ -3,3 +3,4 @@ assets/*
 vendor/
 node_modules/
 wp-dependencies.json
+.phpunit.result.cache

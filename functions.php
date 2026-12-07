@@ -22,6 +22,7 @@ if ( file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
 
 	if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		WP_CLI::add_command( 'kyom', \Fumikito\Kyom\Commands\Check::class );
+		WP_CLI::add_command( 'kyom-rewrite', \Fumikito\Kyom\Commands\RewriteCommand::class );
 	}
 }
 

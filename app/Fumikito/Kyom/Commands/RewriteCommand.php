@@ -47,13 +47,27 @@ class RewriteCommand extends \WP_CLI_Command {
 		$table     = new Table();
 		$table->setHeaders( [ 'ID', 'Title', 'Published', 'Rewritten', 'Age(days)', 'Chars' ] );
 		$found = 0;
+		$total = 0;
 		foreach ( $ids as $id ) {
 			$post = get_post( $id );
 			if ( ! $post ) {
 				continue;
 			}
 			$last = kyom_rewrite_find_last( $post );
-			if ( ! $last || $last['chars'] < $min_chars ) {
+			if ( ! $last ) {
+				continue;
+			}
+			// 保存時に記録した改稿のほうが新しければ、古い候補で巻き戻さない。
+			$recorded = get_post_meta( $post->ID, '_kyom_rewritten_at', true );
+			if ( $recorded && strtotime( $recorded . ' UTC' ) >= $last['at'] ) {
+				continue;
+			}
+			++$total;
+			if ( ! $dry_run ) {
+				kyom_rewrite_record( $post, $last['baseline'], $last['chars'], $last['at'] );
+			}
+			// --min-chars は一覧の絞り込みだけ。記録は下限（30字）以上すべて行う。
+			if ( $last['chars'] < $min_chars ) {
 				continue;
 			}
 			++$found;
@@ -66,12 +80,9 @@ class RewriteCommand extends \WP_CLI_Command {
 				$age,
 				$last['chars'],
 			] );
-			if ( ! $dry_run ) {
-				kyom_rewrite_record( $post, $last['baseline'], $last['chars'], $last['at'] );
-			}
 		}
 		$table->display();
-		\WP_CLI::success( sprintf( '%d posts %s.', $found, $dry_run ? 'would be recorded (dry run)' : 'recorded' ) );
+		\WP_CLI::success( sprintf( '%d posts %s (%d listed).', $total, $dry_run ? 'would be recorded (dry run)' : 'recorded', $found ) );
 	}
 
 	/**

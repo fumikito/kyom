@@ -20,6 +20,11 @@ class RewriteScorer {
 	const CHAR_DIFF_LIMIT = 4000000;
 
 	/**
+	 * 文の区切りとみなすブロック要素（正規表現の選択肢）。
+	 */
+	const BLOCK_TAGS = 'p|div|h[1-6]|li|ul|ol|dl|dt|dd|blockquote|pre|figure|figcaption|table|thead|tbody|tr|td|th|br|hr|section|article|aside|header|footer|details|summary|iframe|img|video|audio';
+
+	/**
 	 * 改稿量（変わった文字数）を返す。
 	 *
 	 * @param string $old_title   旧タイトル。
@@ -37,14 +42,17 @@ class RewriteScorer {
 	/**
 	 * 本文を正規化して文の配列にする。
 	 *
-	 * タグ・ブロックコメントを落とし、改行と句点（。！？!?）で区切る。空白の違いは改稿とみなさない。
+	 * ブロックコメントを落とし、段落などブロック要素の境界・改行・句点（。！？!?）で区切る。
+	 * 強調やリンクなどのインライン要素は区切りにせず取り除く（装飾だけの変更を改稿とみなさないため）。
+	 * 空白の違いも改稿とみなさない。
 	 *
 	 * @param string $html 本文。
 	 * @return string[]
 	 */
 	public static function sentences( $html ) {
 		$text = preg_replace( '/<!--.*?-->/su', '', (string) $html );
-		$text = preg_replace( '/<[^>]+>/u', "\n", $text );
+		$text = preg_replace( '#</?(?:' . self::BLOCK_TAGS . ')\b[^>]*>#iu', "\n", $text );
+		$text = preg_replace( '/<[^>]+>/u', '', $text );
 		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		// 句点の直後で改行を入れて、改行で割る。
 		$text  = preg_replace( '/([。！？!?])/u', "$1\n", $text );
@@ -135,8 +143,12 @@ class RewriteScorer {
 		if ( class_exists( 'Text_Diff', false ) ) {
 			return;
 		}
-		$dir = defined( 'ABSPATH' ) && defined( 'WPINC' ) ? ABSPATH . WPINC : getenv( 'KYOM_WP_INCLUDES' );
-		require_once $dir . '/Text/Diff.php';
-		require_once $dir . '/Text/Diff/Engine/native.php';
+		if ( defined( 'ABSPATH' ) && defined( 'WPINC' ) ) {
+			// コアのローダーを使う。Text_Diff だけ先に読むと、後で wp_text_diff() がレンダラーを読み損ねて落ちる。
+			require_once ABSPATH . WPINC . '/wp-diff.php';
+			return;
+		}
+		// ユニットテスト（WordPress なし）。エンジンは Text_Diff が自分で読み込む。
+		require_once getenv( 'KYOM_WP_INCLUDES' ) . '/Text/Diff.php';
 	}
 }

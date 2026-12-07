@@ -56,8 +56,8 @@ function kyom_rewrite_baseline( $post_id, $now ) {
 function kyom_rewrite_record( WP_Post $post, WP_Post $baseline, $chars, $now ) {
 	if ( $chars < KYOM_REWRITE_FLOOR ) {
 		// この編集セッション内で一度記録したが、差し戻して下限を割った場合は記録を消す。
-		$recorded = get_post_meta( $post->ID, '_kyom_rewritten_at', true );
-		if ( $recorded && strtotime( $recorded . ' UTC' ) > strtotime( $baseline->post_modified_gmt . ' UTC' ) ) {
+		// 同じ基準リビジョンから作った記録のときだけ（別の基準なら過去の改稿なので残す）。
+		if ( (int) get_post_meta( $post->ID, '_kyom_rewrite_baseline', true ) === (int) $baseline->ID ) {
 			kyom_rewrite_clear( $post->ID );
 		}
 		return false;
@@ -66,6 +66,7 @@ function kyom_rewrite_record( WP_Post $post, WP_Post $baseline, $chars, $now ) {
 	update_post_meta( $post->ID, '_kyom_rewritten_at', gmdate( 'Y-m-d H:i:s', $now ) );
 	update_post_meta( $post->ID, '_kyom_rewrite_chars', (int) $chars );
 	update_post_meta( $post->ID, '_kyom_rewrite_age', max( 0, (int) floor( ( $now - $published ) / DAY_IN_SECONDS ) ) );
+	update_post_meta( $post->ID, '_kyom_rewrite_baseline', (int) $baseline->ID );
 	return true;
 }
 
@@ -76,7 +77,7 @@ function kyom_rewrite_record( WP_Post $post, WP_Post $baseline, $chars, $now ) {
  * @return void
  */
 function kyom_rewrite_clear( $post_id ) {
-	foreach ( [ '_kyom_rewritten_at', '_kyom_rewrite_chars', '_kyom_rewrite_age' ] as $key ) {
+	foreach ( [ '_kyom_rewritten_at', '_kyom_rewrite_chars', '_kyom_rewrite_age', '_kyom_rewrite_baseline' ] as $key ) {
 		delete_post_meta( $post_id, $key );
 	}
 }
@@ -121,18 +122,22 @@ function kyom_rewrite_find_last( WP_Post $post ) {
 		$time = strtotime( $revision->post_modified_gmt . ' UTC' );
 		$last = end( $sessions );
 		if ( $last && $time - $last['time'] < KYOM_REWRITE_SESSION_GAP ) {
-			$sessions[ count( $sessions ) - 1 ] = [
-				'time'     => $time,
-				'revision' => $revision,
-			];
+			$sessions[ count( $sessions ) - 1 ]['time']     = $time;
+			$sessions[ count( $sessions ) - 1 ]['revision'] = $revision;
 		} else {
 			$sessions[] = [
+				'start'    => $time,
 				'time'     => $time,
 				'revision' => $revision,
 			];
 		}
 	}
+	$published = strtotime( $post->post_date_gmt . ' UTC' );
 	for ( $i = count( $sessions ) - 1; $i > 0; $i-- ) {
+		if ( $sessions[ $i ]['start'] <= $published ) {
+			// 公開前から続くセッション以前は改稿ではない（公開前の版は比較元にだけ使う）。
+			break;
+		}
 		$before = $sessions[ $i - 1 ]['revision'];
 		$after  = $sessions[ $i ]['revision'];
 		$chars  = RewriteScorer::score( $before->post_title, $before->post_content, $after->post_title, $after->post_content );

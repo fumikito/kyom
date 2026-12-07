@@ -86,4 +86,15 @@ HTML;
 		$new   = '<p>' . str_repeat( 'い', 3000 ) . '</p>';
 		$this->assertSame( 3000, RewriteScorer::score( '', $old, '', $new ) );
 	}
+
+	public function test_inline_markup_is_not_a_rewrite() {
+		$long = str_repeat( 'あ', 2100 );
+		$this->assertSame( 0, RewriteScorer::score( 'T', "<p>{$long}</p>", 'T', '<p><strong>あ</strong>' . mb_substr( $long, 1 ) . '</p>' ) );
+		$new = str_replace( 'ケリーさん', '<a href="https://example.com">ケリーさん</a>', self::BODY );
+		$this->assertSame( 0, RewriteScorer::score( 'T', self::BODY, 'T', $new ) );
+	}
+
+	public function test_block_boundaries_still_split() {
+		$this->assertSame( [ '見所', '一行目', '二行目' ], RewriteScorer::sentences( '<h2>見所</h2><p>一行目<br>二行目</p>' ) );
+	}
 }

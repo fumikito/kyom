@@ -6,7 +6,8 @@
 	"scripts": {
 		"lint": "phpcs --standard=phpcs.ruleset.xml",
 		"fix": "phpcbf --standard=phpcs.ruleset.xml",
-		"test": "phpunit"
+		"test": "phpunit",
+		"test:unit": "phpunit -c phpunit-unit.xml.dist"
 	},
 	"authors": [
 		{

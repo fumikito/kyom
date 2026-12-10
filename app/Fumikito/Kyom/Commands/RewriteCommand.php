@@ -102,12 +102,13 @@ class RewriteCommand extends \WP_CLI_Command {
 	 */
 	public function status( $args, $assoc ) {
 		$query = new \WP_Query( [
-			'post_type'      => 'post',
-			'post_status'    => 'publish',
-			'posts_per_page' => (int) $assoc['limit'],
-			'meta_key'       => '_kyom_rewritten_at',
-			'orderby'        => 'meta_value',
-			'order'          => 'DESC',
+			'post_type'           => 'post',
+			'post_status'         => 'publish',
+			'posts_per_page'      => (int) $assoc['limit'],
+			'ignore_sticky_posts' => true,
+			'meta_key'            => '_kyom_rewritten_at',
+			'orderby'             => 'meta_value',
+			'order'               => 'DESC',
 		] );
 		$table = new Table();
 		$table->setHeaders( [ 'ID', 'Title', 'Rewritten(GMT)', 'Age(days)', 'Chars' ] );
